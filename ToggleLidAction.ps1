@@ -1,3 +1,6 @@
+# -Etat On|Off : impose l'etat sans popup (mode noir). Sans argument : bascule + popup.
+param([ValidateSet('', 'On', 'Off')][string]$Etat = '')
+
 Add-Type -AssemblyName PresentationFramework
 
 # Delai actuel de mise en veille (secondes), via powercfg
@@ -10,6 +13,8 @@ if ($acSettingLine -and ($acSettingLine.ToString() -match "0x([0-9a-fA-F]+)")) {
 
 # Si le delai est 0 (Jamais), on considere que le mode IA est active (ON)
 $isIaModeOn = ($acSettingHex -eq "0x00000000")
+
+if (($Etat -eq 'On' -and $isIaModeOn) -or ($Etat -eq 'Off' -and -not $isIaModeOn)) { exit 0 }
 
 # Codes caracteres
 $e_aigu = [char]0x00E9
@@ -36,10 +41,15 @@ if ($isIaModeOn) {
     powercfg /setdcvalueindex SCHEME_CURRENT 4f971e89-eebd-4455-a8de-9e59040e7347 5ca83367-6e45-459f-a27b-476b1d01c936 0
     powercfg /setactive SCHEME_CURRENT
 
+    # Gardien thermique : bride le CPU capot ferme (sans effet s'il tourne deja)
+    schtasks /run /tn "ModeIA-Refroidissement" 2>&1 | Out-Null
+
     $title = "MODE IA : ON"
     $color = "#4CAF50" # Vert
     $msg = "Tes agents IA travaillent m$($e_circ)me capot ferm$($e_aigu)."
 }
+
+if ($Etat) { exit 0 }
 
 # Fenetre WPF (fermeture auto apres 3 s)
 $xaml = @"
